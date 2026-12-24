@@ -17,19 +17,18 @@
 <body>
 <div id="boot"><div class="dot"></div><div id="boot-txt">正在点亮星光</div></div>
 <script>
-/* 44 MB 的圣诞树被切成几块（腾讯 EdgeOne Pages 单文件限 25 MB）。
- * 这里按顺序取回、拼成一整份、再用 document.write 写回去 ——
- * 文档地址仍然是 tree.html，所以 ./vendor/ 这些相对路径完全不用改。 */
+/* 42 MB 的圣诞树切成三块，走 jsDelivr（比 GitHub Pages 快十几倍）。
+ * 拼成一整份后 document.write 回去；树正文里自带 <base>，所以 ./vendor/ 这些仍走 jsDelivr。 */
 (function () {
   var PARTS = [
-      './tree.part1.txt?v=1',
-      './tree.part2.txt?v=1',
-      './tree.part3.txt?v=1'
+      'https://cdn.jsdelivr.net/gh/windoggyMM/yun@v1/tree.part1.txt?v=1',
+      'https://cdn.jsdelivr.net/gh/windoggyMM/yun@v1/tree.part2.txt?v=1',
+      'https://cdn.jsdelivr.net/gh/windoggyMM/yun@v1/tree.part3.txt?v=1'
   ];
-  var bufs = [], got = 0, txt = document.getElementById('boot-txt');
+  var bufs = [], txt = document.getElementById('boot-txt');
   function fail(msg) {
     txt.className = 'err';
-    txt.textContent = '载入失败：' + msg + '（检查 tree.part*.txt 是否都上传了）';
+    txt.textContent = '载入失败：' + msg;
   }
   function step(i) {
     if (i >= PARTS.length) {
@@ -49,7 +48,6 @@
       return r.arrayBuffer();
     }).then(function (b) {
       bufs.push(new Uint8Array(b));
-      got = b.byteLength;
       txt.textContent = '正在点亮星光 ' + Math.round((i + 1) / PARTS.length * 100) + '%';
       step(i + 1);
     }).catch(function (e) { fail(e.message || e); });

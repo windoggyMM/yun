@@ -7,7 +7,7 @@ const stage = document.getElementById('tree-stage');
 const frame = document.getElementById('tree-frame');
 const main = document.querySelector('main');
 // 带版本号：tree.html 有 42MB，浏览器会缓存，改过内容后要能强制拿新的
-const TREE_URL = './tree.html?v=54';
+const TREE_URL = 'https://windoggymm.github.io/yun/tree.html?v=54';
 
 if (btn && stage && frame) {
   /* ── Enter 按钮：翻开内页后浮现 ── */
