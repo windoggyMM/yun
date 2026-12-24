@@ -1,0 +1,209 @@
+/* 去掉标题 / 署名之后补的样式：Enter 按钮 + 贺卡↔圣诞树的衔接 */
+
+/* ── 立体贺卡加载提示 ──
+ * 3D 场景还没建好时，页面上先显示一张静态封面图（art/cover.webp），
+ * 网慢的时候看起来像「死图」。这一行小字告诉访客：正在准备，稍等就动。
+ * data-renderer 变成 webgl / flat 之后立刻隐藏。 */
+#hd-hint {
+  position: fixed;
+  top: 22px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 36;
+  pointer-events: none;
+  font: 400 12px/1.6 "BritishSerif", "Noto Serif SC", Georgia, serif;
+  letter-spacing: .26em;
+  text-indent: .26em;
+  color: rgba(223, 242, 255, .72);
+  text-shadow: 0 0 14px rgba(120, 180, 255, .45);
+  white-space: nowrap;
+  animation: hd-hint-pulse 1.8s ease-in-out infinite;
+}
+#hd-hint::after {
+  content: "";
+  display: inline-block;
+  width: 5px; height: 5px;
+  margin-left: 9px;
+  border-radius: 50%;
+  background: #9fd8ff;
+  vertical-align: middle;
+  animation: hd-hint-dot 1.2s ease-in-out infinite;
+}
+main[data-renderer="webgl"] #hd-hint,
+main[data-renderer="flat"] #hd-hint { display: none; }
+@keyframes hd-hint-pulse { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
+@keyframes hd-hint-dot { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
+
+/* ── 夜空的底子：一层极慢漂移的色雾，给粒子一点“空气” ── */
+#fluid-veil {
+  position: absolute;
+  inset: -14%;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(closest-side at 20% 28%, rgba(56, 92, 172, .26), transparent),
+    radial-gradient(closest-side at 80% 64%, rgba(24, 122, 146, .20), transparent),
+    radial-gradient(closest-side at 52% 112%, rgba(126, 82, 40, .18), transparent),
+    radial-gradient(closest-side at 62% 22%, rgba(96, 70, 150, .16), transparent);
+  transform: translate3d(0, 0, 0) scale(1.06);
+  animation: veil-drift 58s ease-in-out infinite alternate;
+}
+@keyframes veil-drift {
+  0%   { transform: translate3d(-1.6%, -1.2%, 0) scale(1.04); }
+  100% { transform: translate3d(1.8%, 1.6%, 0) scale(1.12); }
+}
+body.going-tree #fluid-veil { opacity: 0; transition: opacity .9s ease; }
+
+/* ── 贺卡阶段的流体粒子层（鼠标跟随）──
+ * 放在 main 里当第一层：main 自己的深蓝底色先铺，粒子再压在上面，
+ * 后面的 .stage（3D 纸卡）叠在粒子之上，所以粒子永远是「背景里的光」。 */
+#fluid {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  opacity: 1;
+  transition: opacity .9s ease;
+  /* 中心给卡片让出一点权重，四周的流光更明显 */
+  -webkit-mask-image: radial-gradient(120% 100% at 50% 46%, rgba(0,0,0,.55) 0%, #000 58%);
+  mask-image: radial-gradient(120% 100% at 50% 46%, rgba(0,0,0,.55) 0%, #000 58%);
+}
+body.going-tree #fluid { opacity: 0; }
+
+/* ── Enter 按钮：内页右页文字下方 ── */
+#enter-tree {
+  position: fixed;
+  left: 50%;
+  bottom: 118px;
+  transform: translateX(-50%) translateY(10px);
+  z-index: 30;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 30px;
+  font: 400 13px/1 ui-serif, Georgia, "Songti SC", serif;
+  letter-spacing: .34em;
+  text-indent: .34em;
+  color: #dceaff;
+  background: rgba(28, 46, 74, .72);
+  border: 1px solid rgba(120, 170, 230, .48);
+  border-radius: 2px;
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .8s ease .35s, transform .8s cubic-bezier(.2,.9,.3,1) .35s,
+              background .3s, color .3s, border-color .3s;
+  -webkit-tap-highlight-color: transparent;
+  backdrop-filter: blur(2px);
+}
+#enter-tree[hidden] { display: none; }
+#enter-tree.show { opacity: 1; transform: translateX(-50%) translateY(0); pointer-events: auto; }
+#enter-tree:hover {
+  background: rgba(46, 74, 116, .88);
+  border-color: rgba(150, 196, 245, .8);
+  color: #fff;
+  transform: translateX(-50%) translateY(-2px);
+}
+#enter-tree:focus-visible { outline: 2px solid rgba(120,170,230,.8); outline-offset: 5px; }
+#enter-tree svg { opacity: .7; transition: transform .35s; }
+#enter-tree:hover svg { transform: translateX(3px); opacity: 1; }
+
+/* ── 卡片退场：缩小 + 虚化 + 上浮，像被光收走 ── */
+body.going-tree .stage,
+body.going-tree #enter-tree,
+body.going-tree .dock,
+body.going-tree .env-after {
+  opacity: 0 !important;
+  transform: scale(.9) translateY(-8px);
+  filter: blur(6px);
+  pointer-events: none;
+  transition: opacity .85s ease, transform 1.25s cubic-bezier(.3, 0, .2, 1), filter .85s ease;
+}
+body.going-tree .stage .writing,
+body.going-tree .stage canvas,
+body.going-tree .stage .proof {
+  transition: opacity .6s ease;
+}
+
+/* ── 圣诞树全屏层 ── */
+/* 容器本身不透明：等待层的深蓝底要一直看得见，否则淡入时会黑一下 */
+#tree-stage {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+}
+#tree-stage[hidden] { display: none; }
+#tree-stage.in { pointer-events: auto; }
+
+#tree-stage iframe {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  display: block;
+  opacity: 0;
+  transform: scale(1.045);
+  transition: opacity 1.6s cubic-bezier(.35, 0, .2, 1), transform 2.1s cubic-bezier(.22, .8, .25, 1);
+  background: #070b18;
+}
+#tree-stage.in iframe { opacity: 1; transform: scale(1); }
+
+/* 等待层：和圣诞树同一个夜蓝色，淡入时背景零跳变 */
+.tree-loader {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 22px;
+  background:
+    radial-gradient(120% 90% at 50% 42%, #0e1728 0%, #0a1120 52%, #070b18 100%);
+  opacity: 0;
+  transition: opacity .5s ease;
+  pointer-events: none;
+}
+#tree-stage.preparing .tree-loader,
+#tree-stage:not(.in) .tree-loader { opacity: 1; }
+#tree-stage.in .tree-loader { opacity: 0; }
+
+/* 呼吸的光点 */
+.tree-loader .spark {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(215, 234, 255, .95), rgba(150, 196, 245, .35) 55%, transparent 72%);
+  box-shadow: 0 0 26px rgba(170, 210, 255, .85), 0 0 64px rgba(120, 170, 230, .45);
+  animation: spark-breathe 2.1s ease-in-out infinite;
+}
+@keyframes spark-breathe {
+  0%, 100% { transform: scale(.72); opacity: .55; }
+  50%      { transform: scale(1.15); opacity: 1; }
+}
+.tree-loader p {
+  margin: 0;
+  font: 400 12.5px/1.9 ui-serif, Georgia, "Songti SC", serif;
+  letter-spacing: .42em;
+  text-indent: .42em;
+  color: rgba(206, 226, 248, .82);
+  animation: hint-fade 2.4s ease-in-out infinite;
+}
+@keyframes hint-fade {
+  0%, 100% { opacity: .45; }
+  50%      { opacity: .9; }
+}
+
+@media (max-width: 560px) {
+  #enter-tree { bottom: 104px; padding: 11px 24px; font-size: 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  body.going-tree .stage, #tree-stage, #tree-stage iframe, .tree-loader { transition-duration: .01ms !important; }
+  .tree-loader .spark, .tree-loader p { animation: none; }
+}

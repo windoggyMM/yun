@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>纸雕贺卡</title>
+<link rel="stylesheet" href="./vendor/fonts/fonts.css"><link rel="stylesheet" href="./paper.css"><link rel="stylesheet" href="./envelope.css?v=7"><link rel="stylesheet" href="./theme.css"><link rel="stylesheet" href="./extra.css?v7">
+</head>
+<body>
+  <main data-renderer="loading">
+    <!-- 火漆的不规则边缘：用湍流置换把规整的多边形揉成真的蜡 -->
+    <svg class="svg-defs" width="0" height="0" aria-hidden="true" focusable="false">
+      <defs>
+        <filter id="waxEdge" x="-25%" y="-25%" width="150%" height="150%">
+          <feTurbulence type="fractalNoise" baseFrequency="0.82" numOctaves="3" seed="7" result="n" />
+          <feDisplacementMap in="SourceGraphic" in2="n" scale="4.5" xChannelSelector="R" yChannelSelector="G" />
+        </filter>
+        <filter id="waxEdgeSoft" x="-25%" y="-25%" width="150%" height="150%">
+          <feTurbulence type="fractalNoise" baseFrequency="1.4" numOctaves="2" seed="19" result="n" />
+          <feDisplacementMap in="SourceGraphic" in2="n" scale="2.2" xChannelSelector="R" yChannelSelector="G" />
+        </filter>
+      </defs>
+    </svg>
+    <div id="fluid-veil" aria-hidden="true"></div>
+    <canvas id="fluid" aria-hidden="true"></canvas>
+    <div class="stage" id="stage">
+      <img class="proof" src="./art/cover.webp" alt="纸雕贺卡封面" draggable="false">
+      <canvas aria-hidden="true"></canvas>
+      <article id="letter" aria-label="贺卡内页" hidden><div class="writing" tabindex="0" role="region" aria-label="内页文字"><p id="greeting"></p><p id="message"></p><p id="signature"></p></div></article>
+    </div>
+
+    <div id="hd-hint" aria-live="polite">正在准备立体贺卡…</div>
+
+    <button type="button" id="enter-tree" hidden>
+      <span>Enter</span>
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>
+    </button>
+
+    <nav class="dock" aria-label="贺卡操作">
+      <button type="button" id="toggle" aria-label="翻开贺卡" title="翻开" aria-controls="letter" aria-expanded="false" disabled>
+        <svg class="icon-closed" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 7v14" /><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z" /></svg>
+        <svg class="icon-open" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21V7" /><path d="m16 12 2 2 4-4" /><path d="M22 6V4a1 1 0 0 0-1-1h-5a4 4 0 0 0-4 4 4 4 0 0 0-4-4H3a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h6a3 3 0 0 1 3 3 3 3 0 0 1 3-3h6a1 1 0 0 0 1-1v-1.3" /></svg>
+      </button>
+      <button type="button" id="music-toggle" aria-label="静音背景音乐" title="静音" aria-pressed="false" hidden>
+        <svg class="icon-sound" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4.7a.7.7 0 0 0-1.2-.5L6.4 7.6A1.4 1.4 0 0 1 5.4 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.4a1.4 1.4 0 0 1 1 .4l3.4 3.4a.7.7 0 0 0 1.2-.5z" /><path d="M16 9a5 5 0 0 1 0 6" /><path d="M19.4 18.4a9 9 0 0 0 0-12.8" /></svg>
+        <svg class="icon-muted" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4.7a.7.7 0 0 0-1.2-.5L6.4 7.6A1.4 1.4 0 0 1 5.4 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.4a1.4 1.4 0 0 1 1 .4l3.4 3.4a.7.7 0 0 0 1.2-.5z" /><line x1="22" x2="16" y1="9" y2="15" /><line x1="16" x2="22" y1="9" y2="15" /></svg>
+      </button>
+    </nav>
+    <audio id="bgm" preload="none"></audio>
+    <p id="status" role="status" class="notice"></p>
+  </main>
+
+  <!-- 圣诞树：点 Enter 才加载，避免一开始就拉 42MB -->
+  <div id="tree-stage" hidden aria-hidden="true">
+    <div class="tree-loader">
+      <span class="spark"></span>
+      <p>正在点亮星光</p>
+    </div>
+    <iframe id="tree-frame" title="圣诞树" allow="autoplay; camera"></iframe>
+  </div>
+
+  <div id="envelope" role="dialog" aria-label="火漆信封" aria-modal="true">
+    <div class="env-stage">
+      <div class="env-shadow"></div>
+      <div class="env">
+        <div class="env-back"></div>
+        <div class="env-letter"><div class="letter-lines"></div></div>
+        <div class="env-front">
+          <div class="pocket-shadow" aria-hidden="true"></div>
+          <div class="fold fold-l"></div>
+          <div class="fold fold-r"></div>
+          <div class="fold fold-b"></div>
+        </div>
+        <div class="env-flap">
+          <div class="flap-face flap-front"></div>
+          <div class="flap-face flap-back"></div>
+        </div>
+        <div class="env-seal" role="button" tabindex="0" aria-label="按住火漆印拆信">
+          <div class="wax wax-a">
+            <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 8v32M8 24h32M13 13l22 22M35 13L13 35" /><circle cx="24" cy="24" r="6.5" /></svg>
+          </div>
+          <div class="wax wax-b">
+            <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 8v32M8 24h32M13 13l22 22M35 13L13 35" /><circle cx="24" cy="24" r="6.5" /></svg>
+          </div>
+          <svg class="seal-cracks" viewBox="0 0 100 100" aria-hidden="true">
+            <path class="crack c1" d="M52 2 L47 18 L55 27 L46 38 L54 47 L45 58 L52 68 L47 80 L50 98" />
+            <path class="crack c2" d="M48 38 L33 33 L26 39 L17 33" />
+            <path class="crack c3" d="M54 47 L69 41 L76 46 L85 39" />
+            <path class="crack c4" d="M52 68 L64 73 L70 68" />
+            <path class="crack c5" d="M45 58 L31 64 L25 60" />
+          </svg>
+          <svg class="seal-progress" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46" /></svg>
+        </div>
+      </div>
+    </div>
+    <p class="env-hint">按住 <b>火漆印</b> 拆信</p>
+  </div>
+  <p class="env-after">拆开了 · 按住卡片可以转 360°</p>
+
+  <noscript>请启用 JavaScript 来翻开贺卡。</noscript>
+  <script type="module" src="./app.js?v9"></script>
+  <script type="module" src="./fluid.js?v14"></script>
+  <script type="module" src="./envelope.js?v7"></script>
+  <script type="module" src="./enter.js?v54"></script>
+  <script type="module" src="./autoplay.js?v3"></script>
+</body>
+</html>

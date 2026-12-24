@@ -1,0 +1,530 @@
+/* 火漆信封：真 3D 拆信仪式。
+ * 层次：背板 → 信纸 → 前片(三折) → 封口(双面) → 火漆(两半)
+ * 拆封时序：火漆先裂 → 封口 3D 翻转 → 信纸抽出 → 信封下沉淡出 → 卡片显形
+ * 颜色全部走 CSS 变量，方便一套样式生成多版配色。 */
+
+#envelope {
+  --env-bg: radial-gradient(ellipse at 50% 36%, rgba(255,252,246,.97), rgba(238,232,220,.99) 60%, rgba(222,214,199,1) 100%);
+  --paper-hi: #fbf6ea;
+  --paper-mid: #f0e7d4;
+  --paper-lo: #ded2b9;
+  --paper-edge: #c9bda4;
+  --fold-l: #f7f1e2, #ece2ce, #e2d7c0;
+  --fold-r: #f4ecdb, #e8ddc6, #dcd0b6;
+  --flap: #fcf7ec, #f2e9d7, #e7dcc4;
+  --flap-back: #e6dbc3, #d8ccb1;
+  --wax-hi: rgba(255,158,148,.95);
+  --wax-mid: #b8333f;
+  --wax-deep: #92202f;
+  --wax-dark: #6d1524;
+  --wax-ring: rgba(255,196,186,.85);
+  --env-ink: rgba(112,88,60,.62);
+  --env-ink-accent: rgba(146,32,47,.9);
+  --env-ring: rgba(184,51,63,.9);
+
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 30px;
+  background: var(--env-bg);
+  perspective: 1600px;
+  perspective-origin: 50% 42%;
+  transition: opacity 1s ease, visibility 1s;
+}
+#envelope[hidden] { display: none; }
+#envelope.gone { opacity: 0; visibility: hidden; pointer-events: none; }
+
+/* 拆封瞬间的信封震动：纸被火漆崩开时的一下回弹 */
+@keyframes env-jolt {
+  0%   { translate: 0 0; }
+  18%  { translate: -1.9px -2.7px; }
+  38%  { translate: 1.6px 1.5px; }
+  58%  { translate: -1.1px .9px; }
+  76%  { translate: .6px -.6px; }
+  100% { translate: 0 0; }
+}
+/* 用独立的 translate 属性做震动，绝不碰 transform，否则会破坏 preserve-3d 上下文 */
+#envelope.stage-1 .env-stage { animation: env-jolt .68s cubic-bezier(.36,.07,.19,.97) both; }
+
+/* 飞散的蜡屑 */
+.wax-shard {
+  position: absolute;
+  border-radius: 42% 58% 46% 54% / 54% 44% 56% 46%;
+  background:
+    radial-gradient(circle at 34% 30%, var(--wax-hi) 0%, rgba(196,60,72,.25) 42%, transparent 70%),
+    linear-gradient(150deg, var(--wax-mid), var(--wax-dark));
+  box-shadow: inset 0 1px 1px rgba(255,180,170,.4);
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+}
+
+.env-stage {
+  position: relative;
+  width: min(450px, 56vmin);
+  aspect-ratio: 0.72;
+  transform-style: preserve-3d;
+  transform: rotateX(6deg) rotateZ(-.4deg);   /* 极轻的倾斜，让纸有"放着"的感觉 */
+  transition: transform 1.2s cubic-bezier(.45,0,.25,1), opacity .6s ease;
+}
+/* 拆封期间保持不透明，等封口翻开、信纸抽完再整体退场 */
+#envelope.opening .env-stage {
+  transform: rotateX(8deg) translateY(10px) scale(.985);
+  transition: transform 1.2s cubic-bezier(.45,0,.25,1), opacity .62s ease 1.42s;
+}
+#envelope.gone .env-stage { transform: rotateX(9deg) translateY(34px) scale(.93); opacity: 0; }
+
+/* 落在桌面上的柔和投影 */
+.env-shadow {
+  position: absolute;
+  left: 4%;
+  right: 4%;
+  bottom: -5%;
+  height: 16%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 50% 50%, rgba(88,66,42,.30), rgba(88,66,42,0) 70%);
+  filter: blur(14px);
+  transform: translateZ(-30px);
+  transition: opacity .9s, bottom 1.1s;
+}
+#envelope.opening .env-shadow { opacity: 0; bottom: -10%; }
+
+.env {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+}
+
+/* ── 背板：信封的内侧，比正面暗一档 ── */
+.env-back {
+  position: absolute;
+  inset: 0;
+  border-radius: 3px;
+  background:
+    repeating-linear-gradient(112deg, rgba(255,255,255,.10) 0 1px, transparent 1px 3px),
+    linear-gradient(170deg, #e9e0cd 0%, #ded3bb 100%);
+  box-shadow: inset 0 0 0 1px rgba(180,166,138,.5);
+  transform: translateZ(-1px);
+}
+
+/* ── 信纸：藏在信封里，拆开时抽出来 ── */
+.env-letter {
+  position: absolute;
+  left: 7%;
+  right: 7%;
+  top: 8%;
+  height: 84%;
+  border-radius: 2px;
+  background: linear-gradient(180deg, #fffdf8, #f8f3e7);
+  box-shadow: 0 2px 10px rgba(90,70,45,.22), inset 0 0 0 1px rgba(210,198,175,.7);
+  transform: translateZ(-14px) translateY(0) scale(.97);
+  opacity: 0;
+  visibility: hidden;
+  transition: transform 1.1s cubic-bezier(.3,.9,.3,1), opacity .7s;
+}
+.env-letter .letter-lines {
+  position: absolute;
+  inset: 12% 12% 16%;
+  background: repeating-linear-gradient(180deg, transparent 0 21px, rgba(150,132,108,.28) 21px 22px);
+  -webkit-mask-image: linear-gradient(180deg, rgba(0,0,0,.9), rgba(0,0,0,.25));
+  mask-image: linear-gradient(180deg, rgba(0,0,0,.9), rgba(0,0,0,.25));
+}
+#envelope.stage-2 .env-letter { visibility: visible; opacity: 1; transform: translateZ(6px) translateY(-13%) rotate(-.75deg) scale(1); }
+#envelope.stage-3 .env-letter { opacity: 0; transform: translateZ(6px) translateY(-27%) rotate(-1.9deg) scale(1.01); }
+
+/* ── 前片：三折拼成的口袋，压在信纸上方 ── */
+.env-front {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  transform-style: preserve-3d;
+  overflow: hidden;
+  border-radius: 3px;
+  background:
+    repeating-linear-gradient(112deg, rgba(255,255,255,.12) 0 1px, transparent 1px 3px),
+    radial-gradient(120% 90% at 50% 40%, var(--paper-hi) 0%, var(--paper-mid) 48%, var(--paper-lo) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.85),
+    inset 0 -3px 8px rgba(120,98,68,.14),
+    0 1px 0 var(--paper-edge),        /* 纸张厚度的一线亮边 */
+    0 3px 0 rgba(180,166,138,.45),    /* 厚度阴影 */
+    0 10px 22px rgba(90,70,45,.10);
+}
+#envelope.stage-2 .env-front { box-shadow: inset 0 1px 0 rgba(255,255,255,.85), 0 -2px 16px rgba(90,70,45,.20); }
+
+.fold { position: absolute; inset: 0; }
+.fold-l {
+  clip-path: polygon(0% 100%, 0% 24%, 52% 100%);
+  background: linear-gradient(54deg, var(--fold-l));
+  box-shadow: inset -4px 4px 10px rgba(255,255,255,.65);
+}
+.fold-r {
+  clip-path: polygon(100% 100%, 100% 24%, 48% 100%);
+  background: linear-gradient(-54deg, var(--fold-r));
+  box-shadow: inset 4px 4px 10px rgba(120,98,68,.20);
+}
+.fold-b {
+  clip-path: polygon(0 100%, 100% 100%, 50% 46%);
+  background: linear-gradient(0deg, rgba(255,248,232,.16), rgba(255,255,255,0) 58%);
+}
+
+/* ── 封口：双面三角形，绕顶边真 3D 翻转 ── */
+.env-flap {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 56%;
+  transform-origin: 50% 0;
+  transform-style: preserve-3d;
+  transform: rotateX(0deg);
+  transition: transform 1.25s cubic-bezier(.3,1.3,.45,1);
+  z-index: 6;
+}
+#envelope.stage-2 .env-flap,
+#envelope.stage-3 .env-flap { transform: rotateX(168deg); }
+
+.flap-face {
+  position: absolute;
+  inset: 0;
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+  backface-visibility: hidden;
+}
+.flap-front {
+  background: linear-gradient(178deg, var(--flap));
+  filter: drop-shadow(0 7px 12px rgba(112,90,60,.26));
+}
+.flap-front::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(202deg, rgba(255,255,255,.65), rgba(255,255,255,0) 44%);
+}
+.flap-back {
+  background: linear-gradient(180deg, var(--flap-back));
+  transform: rotateX(180deg);
+  box-shadow: inset 0 -8px 14px rgba(120,98,68,.22);
+}
+
+/* ── 火漆：两半，按住时轻微下陷，拆开时裂飞 ── */
+.env-seal {
+  position: absolute;
+  left: 50%;
+  top: 55%;
+  width: 27%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%) translateZ(12px);
+  z-index: 8;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform .35s cubic-bezier(.3,1.5,.5,1), opacity .55s;
+}
+.env-seal:focus-visible { outline: 2px solid var(--wax-mid); outline-offset: 8px; border-radius: 50%; }
+#envelope.pressing .env-seal { transform: translate(-50%, -50%) translateZ(12px) scale(.955); }
+
+.wax {
+  position: absolute;
+  inset: 0;
+  clip-path: polygon(
+    50% 0%, 63% 4%, 76% 2%, 86% 11%, 96% 20%, 98% 33%, 100% 46%,
+    96% 59%, 99% 71%, 90% 81%, 80% 91%, 68% 95%, 55% 100%, 42% 96%,
+    29% 99%, 18% 89%, 8% 80%, 2% 68%, 0% 55%, 3% 42%, 0% 30%,
+    8% 19%, 18% 9%, 31% 5%, 42% 1%
+  );
+  background:
+    radial-gradient(circle at 34% 26%, var(--wax-hi) 0%, rgba(196,60,72,.2) 24%, transparent 44%),
+    radial-gradient(circle at 66% 76%, rgba(96,16,32,.9) 0%, transparent 54%),
+    radial-gradient(circle at 50% 50%, var(--wax-mid) 0%, var(--wax-deep) 52%, var(--wax-dark) 100%);
+  box-shadow: inset 0 2px 7px rgba(255,170,160,.32), inset 0 -7px 14px rgba(50,6,14,.62);
+  transition: clip-path .7s cubic-bezier(.5,0,.5,1), transform .85s cubic-bezier(.3,.1,.3,1), opacity .8s;
+}
+.wax::before {
+  content: "";
+  position: absolute;
+  inset: 15%;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255,180,170,.28);
+  box-shadow: inset 0 2px 6px rgba(50,6,14,.55), 0 1px 0 rgba(255,170,160,.2);
+}
+.wax svg {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 52%;
+  height: 52%;
+  fill: none;
+  stroke: var(--wax-ring);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  filter: drop-shadow(0 1px 1px rgba(50,6,14,.66));
+}
+/* 左半 / 右半：沿「裂缝」那条锯齿线分开，而不是一刀直切。
+ * 用 SVG polygon 当遮罩，两片严丝合缝拼回一个完整的蜡印。 */
+.wax-a {
+  -webkit-mask-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpolygon points='0,0 52,2 47,18 55,27 46,38 54,47 45,58 52,68 47,80 50,98 0,100' fill='%23fff'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpolygon points='0,0 52,2 47,18 55,27 46,38 54,47 45,58 52,68 47,80 50,98 0,100' fill='%23fff'/%3E%3C/svg%3E");
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+}
+.wax-b {
+  -webkit-mask-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpolygon points='100,0 100,100 50,98 47,80 52,68 45,58 54,47 46,38 55,27 47,18 52,2' fill='%23fff'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpolygon points='100,0 100,100 50,98 47,80 52,68 45,58 54,47 46,38 55,27 47,18 52,2' fill='%23fff'/%3E%3C/svg%3E");
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+}
+#envelope.stage-1 .wax-a { transform: translate(-9%, 6%) rotate(-14deg); opacity: 0; }
+#envelope.stage-1 .wax-b { transform: translate(9%, 8%) rotate(12deg); opacity: 0; }
+#envelope.stage-1 .env-seal { pointer-events: none; }
+
+/* 按住进度环 */
+.seal-progress {
+  position: absolute;
+  inset: -16%;
+  transform: rotate(-90deg);
+  pointer-events: none;
+}
+.seal-progress circle {
+  fill: none;
+  stroke: var(--env-ring);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-dasharray: 289;
+  stroke-dashoffset: 289;
+  opacity: 0;
+  transition: stroke-dashoffset .08s linear, opacity .3s;
+}
+#envelope.pressing .seal-progress circle { opacity: 1; }
+
+/* 提示 */
+.env-hint {
+  margin: 0;
+  font: 400 clamp(12px,1.7vmin,14px)/1.9 ui-serif, Georgia, "Songti SC", serif;
+  letter-spacing: .34em; text-indent: .34em;
+  color: var(--env-ink);
+  transition: opacity .45s;
+}
+#envelope.opening .env-hint { opacity: 0; }
+.env-hint b { font-weight: 400; color: var(--env-ink-accent); }
+
+.env-after {
+  position: fixed; left: 50%; bottom: 62px; transform: translateX(-50%);
+  font: 400 12px/1.6 ui-serif, Georgia, serif;
+  letter-spacing: .26em; color: var(--env-ink);
+  opacity: 0; transition: opacity 1s ease .6s;
+  pointer-events: none; z-index: 41;
+}
+.env-after.show { opacity: 1; }
+
+@media (prefers-reduced-motion: reduce) {
+  #envelope, .env-stage, .env-flap, .env-seal, .wax, .env-letter, .env-hint { transition-duration: .01ms !important; }
+}
+
+/* ══════════════════════════════════════════════════════════
+   真实度增强（v2）
+   ══════════════════════════════════════════════════════════ */
+
+/* ── 0. 离屏 svg 只放 filter，不占位 ── */
+.svg-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
+
+/* ── 1. 纸面颗粒：叠一层极淡的湍流噪声，纸不再是纯渐变 ── */
+.env-front::before,
+.env-back::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: .5;
+  mix-blend-mode: multiply;
+  background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23p)' opacity='.30'/%3E%3C/svg%3E");
+}
+.env-back::before { opacity: .34; }
+
+/* 纸张受光：左上暖光、右下阴影，纸才不平 */
+.env-front::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(120% 90% at 18% 8%, rgba(255,252,244,.55), transparent 58%),
+    radial-gradient(110% 90% at 88% 96%, rgba(120,96,64,.16), transparent 60%);
+}
+#envelope.stage-2 .env-front::after { opacity: .6; transition: opacity .8s; }
+
+/* ── 2. 蜡体：湍流置换出不规则边 + 立体压痕 ── */
+.wax {
+  filter: url(#waxEdge);
+  will-change: transform, opacity;
+}
+/* 蜡的厚度：外圈一圈暗、内圈一道亮，像被压过 */
+.wax::after {
+  content: "";
+  position: absolute;
+  inset: 8%;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 50% 50%, transparent 56%, rgba(255,180,164,.16) 62%, transparent 70%);
+  box-shadow:
+    inset 0 0 0 1px rgba(255,186,172,.20),
+    inset 0 3px 6px rgba(255,168,152,.22),
+    inset 0 -4px 8px rgba(46,6,14,.42);
+  pointer-events: none;
+}
+/* 按住时蜡被压扁、被体温焐得更亮一点 */
+#envelope.pressing .wax { filter: url(#waxEdge) brightness(1.07) saturate(1.06); }
+#envelope.pressing .wax::after { box-shadow: inset 0 0 0 1px rgba(255,196,182,.30), inset 0 1px 4px rgba(255,180,164,.34), inset 0 -2px 5px rgba(46,6,14,.5); }
+
+/* ── 3. 裂缝：先长出来，再分开 ── */
+.seal-cracks {
+  position: absolute;
+  inset: -7%;
+  z-index: 3;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity .12s linear;
+  /* box 是放大 7% 的，蜡在里面的直径约 87.7 单位 → 半径 43.5，裂缝不许爬到纸上 */
+  clip-path: circle(43.5% at 50% 50%);
+}
+.seal-cracks .crack {
+  fill: none;
+  stroke: rgba(58,6,16,.92);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 260;
+  stroke-dashoffset: 260;
+  filter: drop-shadow(0 .6px 0 rgba(255,170,150,.5));
+}
+.seal-cracks .c2, .seal-cracks .c3 { stroke-width: 1.05; }
+.seal-cracks .c4, .seal-cracks .c5 { stroke-width: .85; }
+
+#envelope.cracked .seal-cracks { opacity: 1; }
+#envelope.cracked .c1 { transition: stroke-dashoffset .20s cubic-bezier(.2,.8,.3,1) 0s; stroke-dashoffset: 0; }
+#envelope.cracked .c2 { transition: stroke-dashoffset .16s ease-out .09s; stroke-dashoffset: 0; }
+#envelope.cracked .c3 { transition: stroke-dashoffset .16s ease-out .11s; stroke-dashoffset: 0; }
+#envelope.cracked .c4 { transition: stroke-dashoffset .13s ease-out .16s; stroke-dashoffset: 0; }
+#envelope.cracked .c5 { transition: stroke-dashoffset .13s ease-out .18s; stroke-dashoffset: 0; }
+
+/* 蜡两半分开时，沿裂缝给一点白色断面反光 */
+#envelope.stage-1 .wax-a { transition: transform .78s cubic-bezier(.3,.12,.3,1), opacity .62s ease .12s; }
+#envelope.stage-1 .wax-b { transition: transform .78s cubic-bezier(.3,.12,.3,1), opacity .62s ease .14s; }
+
+/* ── 4. 封口：先被顶起来一下，再甩开并轻微回弹 ── */
+@keyframes flap-open {
+  0%   { transform: rotateX(0deg); }
+  14%  { transform: rotateX(-7deg); }
+  46%  { transform: rotateX(96deg); }
+  68%  { transform: rotateX(186deg); }
+  84%  { transform: rotateX(172deg); }
+  93%  { transform: rotateX(179deg); }
+  100% { transform: rotateX(178deg); }
+}
+#envelope.stage-2 .env-flap,
+#envelope.stage-3 .env-flap {
+  transition: none;
+  animation: flap-open 1.12s cubic-bezier(.4,0,.3,1) both;
+  transform-origin: 50% 0;
+}
+/* 封口掀起时，袋口内侧浮出的暗影 */
+.env-front .pocket-shadow {
+  position: absolute;
+  left: 0; right: 0; top: 0;
+  height: 62%;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(70,52,32,.42), rgba(70,52,32,0) 78%);
+  opacity: 0;
+  transition: opacity .55s ease .18s;
+  z-index: 1;
+}
+#envelope.stage-2 .env-front .pocket-shadow,
+#envelope.stage-3 .env-front .pocket-shadow { opacity: 1; }
+
+/* ── 5. 信纸：抽出来的时候带一点滞涩和影子 ── */
+.env-letter { will-change: transform, opacity; }
+.env-letter::after {
+  content: "";
+  position: absolute;
+  left: 4%; right: 4%; bottom: -14px;
+  height: 18px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 50% 0%, rgba(80,60,36,.28), transparent 72%);
+  opacity: 0;
+  transition: opacity .5s;
+}
+#envelope.stage-2 .env-letter::after,
+#envelope.stage-3 .env-letter::after { opacity: 1; }
+
+/* ── 6. 信封整体：按住时轻轻往下压一点，像手指真的按上去 ── */
+#envelope.pressing .env-stage { transform: rotateX(7deg) rotateZ(-.4deg) translateY(2px) scale(.995); }
+
+/* ── 7. 拆开瞬间，蜡屑从裂缝炸开（初始更贴近裂缝） ── */
+.wax-shard { filter: url(#waxEdgeSoft); }
+
+@media (prefers-reduced-motion: reduce) {
+  #envelope.stage-2 .env-flap, #envelope.stage-3 .env-flap { animation-duration: .01ms !important; }
+  .seal-cracks .crack { transition-duration: .01ms !important; }
+}
+
+/* ══════════════════════════════════════════════════════════
+   v2.1：信封本体要有「厚度和折痕」，不然像一张色卡
+   ══════════════════════════════════════════════════════════ */
+
+/* 蜡裂开之后两半要飞出去看得见，所以延后淡出：先分 0.45s，再淡 0.5s */
+#envelope.stage-1 .env-seal { opacity: 0; transition: opacity .5s ease .45s; }
+/* 裂缝线跟着蜡一起走，别留在纸上 */
+#envelope.stage-1 .seal-cracks { opacity: 0; transition: opacity .2s ease .12s; }
+
+/* 封口甩到背后之后就别再露出来了：它在立体上确实会站到信封上沿之外，
+ * 但一直立着很抢戏，落定后淡掉更像"纸片翻到后面去了" */
+#envelope.stage-2 .env-flap { opacity: 0; transition: opacity .5s ease .62s; }
+#envelope.stage-3 .env-flap { opacity: 0; }
+
+/* 信纸等封口先甩开一点再抽出来，别抢戏 */
+#envelope.stage-2 .env-letter {
+  visibility: visible;
+  transition: transform 1.05s cubic-bezier(.3,.9,.3,1) .34s, opacity .55s .3s;
+}
+
+/* 三折的接缝：一条亮、一条暗，才看得出是两张纸叠着 */
+.fold-l { box-shadow: inset -6px 5px 12px rgba(255,255,255,.7), inset -1px 0 0 rgba(150,124,88,.35); }
+.fold-r { box-shadow: inset 6px 5px 12px rgba(112,88,58,.24), inset 1px 0 0 rgba(255,250,236,.6); }
+
+/* 顶部封口压住的那条边：给整只信封一条明确的“口” */
+.env-front::after { box-shadow: inset 0 3px 6px rgba(112,88,58,.18); }
+
+/* 纸的厚度：右侧与底部一条暖灰实边 */
+.env-stage::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: 3px;
+  box-shadow:
+    1.5px 0 0 rgba(176,158,126,.55),
+    0 2.5px 0 rgba(168,150,118,.5),
+    0 14px 26px rgba(60,44,26,.18);
+  transform: translateZ(-2px);
+}
+
+/* 蜡印落在纸上的接触阴影：让它真的“压”在纸上 */
+.env-seal::before {
+  content: "";
+  position: absolute;
+  left: 50%; top: 54%;
+  width: 128%; height: 128%;
+  transform: translate(-50%, -50%) translateZ(-1px);
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 58%, rgba(52,26,14,.42), rgba(52,26,14,0) 68%);
+  filter: blur(3px);
+  z-index: -1;
+  pointer-events: none;
+  transition: opacity .4s;
+}
+#envelope.pressing .env-seal::before { opacity: .82; }

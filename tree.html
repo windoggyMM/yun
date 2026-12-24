@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>圣诞快乐</title>
+<style>
+  html,body{margin:0;height:100%;background:radial-gradient(ellipse at 50% 42%,#0d1730,#04060e 70%);color:#9fd8ff}
+  #boot{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+        font:400 13px/2 "Noto Serif SC",Georgia,serif;letter-spacing:.28em;text-align:center}
+  #boot .dot{width:46px;height:46px;margin-bottom:26px;border-radius:50%;
+        border:1px solid rgba(159,216,255,.35);border-top-color:#9fd8ff;animation:sp 1.1s linear infinite}
+  @keyframes sp{to{transform:rotate(360deg)}}
+  #boot .err{color:#ff9aa2;letter-spacing:.06em;max-width:70vw}
+</style>
+</head>
+<body>
+<div id="boot"><div class="dot"></div><div id="boot-txt">正在点亮星光</div></div>
+<script>
+/* 44 MB 的圣诞树被切成几块（腾讯 EdgeOne Pages 单文件限 25 MB）。
+ * 这里按顺序取回、拼成一整份、再用 document.write 写回去 ——
+ * 文档地址仍然是 tree.html，所以 ./vendor/ 这些相对路径完全不用改。 */
+(function () {
+  var PARTS = [
+      './tree.part1.txt?v=1',
+      './tree.part2.txt?v=1',
+      './tree.part3.txt?v=1'
+  ];
+  var bufs = [], got = 0, txt = document.getElementById('boot-txt');
+  function fail(msg) {
+    txt.className = 'err';
+    txt.textContent = '载入失败：' + msg + '（检查 tree.part*.txt 是否都上传了）';
+  }
+  function step(i) {
+    if (i >= PARTS.length) {
+      var total = 0, k;
+      for (k = 0; k < bufs.length; k++) total += bufs[k].length;
+      var all = new Uint8Array(total), off = 0;
+      for (k = 0; k < bufs.length; k++) { all.set(bufs[k], off); off += bufs[k].length; }
+      var html = new TextDecoder('utf-8').decode(all);
+      bufs = null;
+      document.open();
+      document.write(html);
+      document.close();
+      return;
+    }
+    fetch(PARTS[i]).then(function (r) {
+      if (!r.ok) throw new Error('第 ' + (i + 1) + ' 块 HTTP ' + r.status);
+      return r.arrayBuffer();
+    }).then(function (b) {
+      bufs.push(new Uint8Array(b));
+      got = b.byteLength;
+      txt.textContent = '正在点亮星光 ' + Math.round((i + 1) / PARTS.length * 100) + '%';
+      step(i + 1);
+    }).catch(function (e) { fail(e.message || e); });
+  }
+  step(0);
+})();
+</script>
+</body>
+</html>
