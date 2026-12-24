@@ -149,15 +149,23 @@ function fitStage(cardW, cardH, fovDeg, aspect) {
 /* ── Asset loading (same-origin, relative) ── */
 
 function loadImage(src) {
+  // 资源走 CDN 时偶尔会碰上一条堵死的连接；重试两次 + 加参数绕开缓存里的坏结果。
   return new Promise((resolve, reject) => {
-    const img = new Image();
-    img.decoding = "async";
-    // 资源若走 CDN（与页面不同源），必须带 CORS 才能当 WebGL 贴图；
-    // 同源时加这个属性也无害。
-    img.crossOrigin = "anonymous";
-    img.onload = () => resolve(img);
-    img.onerror = () => reject(new Error(`Failed to load image: ${src}`));
-    img.src = src;
+    let tries = 0;
+    const attempt = () => {
+      const img = new Image();
+      img.decoding = "async";
+      // 跨源（CDN）的图片要带 CORS 才能当 WebGL 贴图；同源时加这个属性也无害。
+      img.crossOrigin = "anonymous";
+      img.onload = () => resolve(img);
+      img.onerror = () => {
+        tries++;
+        if (tries < 3) { setTimeout(attempt, 250 * tries); return; }
+        reject(new Error(`Failed to load image: ${src}`));
+      };
+      img.src = tries ? src + (src.includes("?") ? "&" : "?") + "retry=" + tries : src;
+    };
+    attempt();
   });
 }
 
