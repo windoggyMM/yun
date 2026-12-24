@@ -152,6 +152,9 @@ function loadImage(src) {
   return new Promise((resolve, reject) => {
     const img = new Image();
     img.decoding = "async";
+    // 资源若走 CDN（与页面不同源），必须带 CORS 才能当 WebGL 贴图；
+    // 同源时加这个属性也无害。
+    img.crossOrigin = "anonymous";
     img.onload = () => resolve(img);
     img.onerror = () => reject(new Error(`Failed to load image: ${src}`));
     img.src = src;

@@ -143,7 +143,7 @@ async function load() {
   syncToggleButton();
   attachControls();
   try {
-    const { createScene } = await import('./scene.v5.js?v=2');
+    const { createScene } = await import('./scene.v5.js?v=3');
     // 必须是 .stage 里的那块画布：main 的第一个 canvas 是流体背景层
     scene = await createScene(stage.querySelector('canvas'), card);
     scene.setOpen(open);
